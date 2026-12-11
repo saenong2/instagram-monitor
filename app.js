@@ -58,7 +58,7 @@ async function load() {
     if (Array.isArray(data.post_files)) {
       // All archives must load before rendering, to avoid silently missing posts.
       const parts = await Promise.all(data.post_files.map(async file => {
-        if (!/^data\/posts-2026-[0-9]{2}-[0-9]{2}\.json$/.test(file)) {
+        if (!/^data\/posts-20[0-9]{2}-(0[1-9]|1[0-2])-[0-9]{2,}\.json$/.test(file)) {
           throw new Error('Invalid post archive filename');
         }
         const result = await fetch(file + '?ts=' + Date.now(), {cache: 'no-store'});
@@ -266,7 +266,7 @@ function filtered(){let agency=$('agency').value,level=$('level').value,format=$
 ($('eventFilter').value==='all'||($('eventFilter').value==='exclude'?!String(p.caption||'').includes('이벤트'):String(p.caption||'').includes('이벤트')))&&(!from||p.date>=from)&&(!to||p.date<=to)&&(!likes||p.likes>=Number(likes))&&(!views||(p.type==='VIDEO'&&p.views!=null&&Number(p.views)>=Number(views)))&&(!comments||p.comments>=Number(comments))).sort((a,b)=>order==='recent'?b.date.localeCompare(a.date)||String(b.id).localeCompare(String(a.id)):Number(b[order==='likes'?'likes':order==='views'?'views':'comments']||0)-Number(a[order==='likes'?'likes':order==='views'?'views':'comments']||0)||b.date.localeCompare(a.date))}
 function renderTable(){
   const data=filtered();
-  renderAgencyComparison();$('resultCount').textContent=`검색 결과 ${num(data.length)}개${demo?' · 데모 데이터':''}`;$('postRows').innerHTML=data.length?data.slice(0,shownPosts).map(p=>`<tr><td><strong>${safe(p.agency)}</strong></td><td><span class="badge">${safe(p.level)}</span></td><td style="white-space:nowrap">${safe(p.date)}</td><td><span class="table-thumb">${p.thumbnail?`<img src="${safe(p.thumbnail)}" alt="" width="48" height="48" style="object-fit:cover;border-radius:8px" loading="lazy" onerror="this.remove()">`:p.type==='VIDEO'?'▷':'▧'}</span></td><td class="post"><div class="clip" title="${safe(p.caption)}">${safe(p.caption)}</div><div style="color:#939db0;font-size:11px;margin-top:3px">${formatLabel(p.type)}</div></td><td>${p.type==='VIDEO'?fmt(p.views):'<span class="blank">—</span>'}</td><td>${num(p.likes)}</td><td>${num(p.comments)}</td><td>${p.permalink?`<a class="link" href="${safe(p.permalink)}" target="_blank" rel="noopener noreferrer">보기 ↗</a>`:'<span class="blank">—</span>'}</td></tr>`).join(''):'<tr><td colspan="9"><div class="empty">조건에 맞는 게시물이 없습니다.</div></td></tr>';if(postView==='feed')renderFeed(data);$('postMore').hidden=data.length<=shownPosts;$('postMore').textContent='더보기 +5'}
+  $('resultCount').textContent=`검색 결과 ${num(data.length)}개${demo?' · 데모 데이터':''}`;$('postRows').innerHTML=data.length?data.slice(0,shownPosts).map(p=>`<tr><td><strong>${safe(p.agency)}</strong></td><td><span class="badge">${safe(p.level)}</span></td><td style="white-space:nowrap">${safe(p.date)}</td><td><span class="table-thumb">${p.thumbnail?`<img src="${safe(p.thumbnail)}" alt="" width="48" height="48" style="object-fit:cover;border-radius:8px" loading="lazy" onerror="this.remove()">`:p.type==='VIDEO'?'▷':'▧'}</span></td><td class="post"><div class="clip" title="${safe(p.caption)}">${safe(p.caption)}</div><div style="color:#939db0;font-size:11px;margin-top:3px">${formatLabel(p.type)}</div></td><td>${p.type==='VIDEO'?fmt(p.views):'<span class="blank">—</span>'}</td><td>${num(p.likes)}</td><td>${num(p.comments)}</td><td>${p.permalink?`<a class="link" href="${safe(p.permalink)}" target="_blank" rel="noopener noreferrer">보기 ↗</a>`:'<span class="blank">—</span>'}</td></tr>`).join(''):'<tr><td colspan="9"><div class="empty">조건에 맞는 게시물이 없습니다.</div></td></tr>';if(postView==='feed')renderFeed(data);$('postMore').hidden=data.length<=shownPosts;$('postMore').textContent='더보기 +5'}
 // 추가 미디어가 제공되는 게시물은 화면 안에서 바로 넘기거나 재생합니다.
 const mediaState={};
 function mediaItems(p){
@@ -369,39 +369,6 @@ function setupCompareAgencies() {
 let agencyComparisonExportRows = [];
 let compareSortKey = 'count';
 let compareSortDirection = 'desc';
-document.querySelectorAll('#comparePeriodButtons button').forEach(button => {
-  button.addEventListener('click', () => {
-    const days = button.dataset.days;
-
-    document.querySelectorAll('#comparePeriodButtons button').forEach(b => {
-      b.classList.toggle('active', b === button);
-    });
-
-    if (days === 'all') {
-      $('compareFrom').value = '2026-01-01';
-      $('compareTo').value = '2026-12-31';
-    } else {
-      const today = new Date();
-      const start = new Date(today);
-      start.setDate(today.getDate() - Number(days) + 1);
-
-      const localDate = d =>
-        `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-
-      $('compareFrom').value = localDate(start);
-      $('compareTo').value = localDate(today);
-    }
-
-    renderAgencyComparison();
-  });
-});  
-['compareFrom', 'compareTo'].forEach(id => {
-  $(id).addEventListener('change', () => {
-    document.querySelectorAll('#comparePeriodButtons button').forEach(button => {
-      button.classList.remove('active');
-    });
-  });
-});
 function renderAgencyComparison() {
   const level = $('compareLevel').value;
   const agency = $('compareAgency').value;
@@ -501,7 +468,7 @@ $('compareLevel').addEventListener('change', () => {
   setupCompareAgencies();
   renderAgencyComparison();
 });
-['compareAgency', 'compareEvent', 'compareFrom', 'compareTo'].forEach(id => {
+['compareAgency'].forEach(id => {
   $(id).addEventListener('change', () => {
     renderAgencyComparison();
   });
@@ -530,8 +497,8 @@ document.querySelectorAll('#postPeriodButtons button').forEach(b => {
 });
     
     if (days === 'all') {
-      $('from').value = '2026-01-01';
-      $('to').value = '2026-12-31';
+      $('from').value = '';
+      $('to').value = '';
     } else {
       const today = new Date();
       const start = new Date(today);
@@ -562,11 +529,12 @@ function renderAll(){
   renderPopular();
   setupAgencies();
   setupCompareAgencies();
+  Analytics.init({agencies, posts, onChange: renderAgencyComparison});
   renderTable();
 }
 ['keyword','agency','level','format','eventFilter','order','from','to','minLikes','minViews','minComments'].forEach(id=>$(id).addEventListener(['minLikes','minViews','minComments'].includes(id)?'input':'change',()=>{shownPosts=5;renderTable()}));$('postMore').addEventListener('click',()=>{shownPosts+=5;renderTable()});$('reset').addEventListener('click',()=>{$('keyword').value='';
 $('agency').value='';$('level').value='';$('format').value='';
-$('eventFilter').value='all';$('order').value='recent';$('from').value='2026-01-01';$('to').value='2026-12-31';
+$('eventFilter').value='all';$('order').value='recent';$('from').value='';$('to').value='';
 document.querySelectorAll('#postPeriodButtons button').forEach(b => {
   b.classList.toggle('active', b.dataset.days === 'all');
 });['minLikes','minViews','minComments'].forEach(id=>$(id).value='');shownPosts=5;renderTable()});$('excel').addEventListener('click',exportExcel);$('downloadAgencyComparison').addEventListener('click', exportAgencyComparison);$('commentAll').addEventListener('click',()=>setCommentMode('all'));$('commentNoEvent').addEventListener('click',()=>setCommentMode('noevent'));$('tableView').addEventListener('click',()=>setPostView('table'));$('feedView').addEventListener('click',()=>setPostView('feed'));$('feedViewPanel').addEventListener('click',e=>{const b=e.target.closest('button[data-media-id]');if(!b)return;const post=posts.find(p=>String(p.id)===b.dataset.mediaId);if(!post)return;const n=mediaItems(post).length;if(!n)return;mediaState[post.id]=((mediaState[post.id]||0)+Number(b.dataset.dir)+n)%n;renderFeed(filtered())});load();

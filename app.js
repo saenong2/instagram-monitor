@@ -115,7 +115,113 @@ function videoKpi(label, post, value, icon) {
       </div>
     </div>`;
 }
-function renderKpis(){let total=agencies.reduce((s,a)=>s+a.followers,0),ministers=agencies.filter(a=>a.level==='장관급').sort((a,b)=>b.followers-a.followers),vices=agencies.filter(a=>a.level==='차관급').sort((a,b)=>b.followers-a.followers),now=posts.map(x=>new Date(x.date+'T12:00:00+09:00')).filter(x=>!isNaN(x)),ref=demo?new Date('2026-10-14T12:00:00+09:00'):new Date(),seven=new Date(ref.getTime()-7*86400000),recent=posts.filter(p=>new Date(p.date+'T12:00:00+09:00')>=seven&&new Date(p.date+'T12:00:00+09:00')<=ref),best=recent.filter(p=>p.type==='VIDEO'&&p.views!=null).sort((a,b)=>b.views-a.views)[0],hot=posts.filter(p=>p.type==='VIDEO'&&p.view_delta!=null).sort((a,b)=>b.view_delta-a.view_delta)[0];$('kpis').innerHTML=[kpi('총 팔로워',num(total)+'명',`수집된 ${agencies.length}개 기관 합계`,'♧'),kpi('장관급 채널 1위',ministers[0]?num(ministers[0].followers)+'명':'—',ministers[0]?.name||'수집 데이터 없음','♛'),kpi('차관급 채널 1위',vices[0]?num(vices[0].followers)+'명':'—',vices[0]?.name||'수집 데이터 없음','♕'),kpi('평균 팔로워',agencies.length?num(Math.round(total/agencies.length))+'명':'—',`수집된 ${agencies.length}개 기관 기준`,'≋'),videoKpi('지난 1주일 최고 조회수 영상',best,num(best?.views)+'회','▷'),videoKpi('가장 핫한 영상',hot,'+'+num(hot?.view_delta)+'회','↗')].join('')}
+
+
+function hottestRecentVideo() {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Seoul',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).formatToParts(
+    demo ? new Date('2026-10-14T12:00:00+09:00') : new Date()
+  );
+
+  const get = type => parts.find(p => p.type === type).value;
+  const today = `${get('year')}-${get('month')}-${get('day')}`;
+  const start = new Date(Date.UTC(
+    Number(get('year')),
+    Number(get('month')) - 1,
+    Number(get('day')) - 7
+  )).toISOString().slice(0, 10);
+
+  return posts
+    .filter(p =>
+      p.type === 'VIDEO' &&
+      p.date >= start &&
+      p.date <= today
+    )
+    .map(p => {
+      const history = Object.entries(p.view_history || {})
+        .filter(([date, views]) =>
+          date >= start &&
+          date <= today &&
+          Number.isFinite(Number(views))
+        )
+        .sort(([a], [b]) => a.localeCompare(b));
+
+      if (history.length < 2) return null;
+
+      const increase =
+        Number(history[history.length - 1][1]) -
+        Number(history[0][1]);
+
+      return increase >= 0 ? { post: p, increase } : null;
+    })
+    .filter(Boolean)
+    .sort((a, b) =>
+      b.increase - a.increase ||
+      b.post.date.localeCompare(a.post.date)
+    )[0] || null;
+}
+
+
+
+function renderKpis() {
+  const total = agencies.reduce((sum, a) => sum + a.followers, 0);
+
+  const ministers = agencies
+    .filter(a => a.level === '장관급')
+    .sort((a, b) => b.followers - a.followers);
+
+  const vices = agencies
+    .filter(a => a.level === '차관급')
+    .sort((a, b) => b.followers - a.followers);
+
+  const ref = demo
+    ? new Date('2026-10-14T12:00:00+09:00')
+    : new Date();
+
+  const seven = new Date(ref.getTime() - 7 * 86400000);
+
+  const recent = posts.filter(p => {
+    const date = new Date(p.date + 'T12:00:00+09:00');
+    return date >= seven && date <= ref;
+  });
+
+  const best = recent
+    .filter(p => p.type === 'VIDEO' && p.views != null)
+    .sort((a, b) => b.views - a.views)[0];
+
+  const hot = hottestRecentVideo();
+
+  $('kpis').innerHTML = [
+    kpi('총 팔로워', num(total) + '명',
+      `수집된 ${agencies.length}개 기관 합계`, '♧'),
+
+    kpi('장관급 채널 1위',
+      ministers[0] ? num(ministers[0].followers) + '명' : '—',
+      ministers[0]?.name || '수집 데이터 없음', '♛'),
+
+    kpi('차관급 채널 1위',
+      vices[0] ? num(vices[0].followers) + '명' : '—',
+      vices[0]?.name || '수집 데이터 없음', '♕'),
+
+    kpi('평균 팔로워',
+      agencies.length ? num(Math.round(total / agencies.length)) + '명' : '—',
+      `수집된 ${agencies.length}개 기관 기준`, '≋'),
+
+    videoKpi('지난 1주일 최고 조회수 영상',
+      best, num(best?.views) + '회', '▷'),
+
+    videoKpi('가장 핫한 영상 (최근 7일 게시)',
+      hot?.post,
+      hot ? '+' + num(hot.increase) + '회' : '—',
+      '↗')
+  ].join('');
+}
+
+
 function renderRank(key,level,container,btn){
  const sorted=agencies.filter(a=>a.level===level).sort((a,b)=>b.followers-a.followers);
  const visible=sorted.slice(0,rankSizes[key]);

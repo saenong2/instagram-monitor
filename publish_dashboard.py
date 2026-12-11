@@ -45,7 +45,7 @@ def read_previous_posts(manifest):
         raise RuntimeError('Invalid post_files manifest; refusing to publish')
     posts = []
     for filename in files:
-        if not isinstance(filename, str) or not re.fullmatch(r'data/posts-2026-\d{2}-\d{2}\.json', filename):
+        if not isinstance(filename, str) or not re.fullmatch(r'data/posts-20\d{2}-(?:0[1-9]|1[0-2])-\d{2,}\.json', filename):
             raise RuntimeError('Invalid archive filename; refusing to publish')
         path = Path(filename)
         if not path.is_file():
@@ -62,7 +62,7 @@ def write_post_archives(posts):
     by_month = {}
     for post in posts:
         month = str(post.get('date', ''))[:7]
-        if not re.fullmatch(r'2026-\d{2}', month):
+        if not re.fullmatch(r'20\d{2}-(?:0[1-9]|1[0-2])', month):
             raise RuntimeError(f'Invalid post date: {post.get("date")}')
         by_month.setdefault(month, []).append(post)
     POST_DIR.mkdir(parents=True, exist_ok=True)

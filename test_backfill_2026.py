@@ -12,6 +12,9 @@ from backfill_2026 import (
     make_post,
     process_pages,
     validate_state,
+    select_target_accounts,
+    target_state,
+    PRIORITY_USERNAME,
 )
 
 
@@ -38,8 +41,8 @@ class BackfillOfflineTests(unittest.TestCase):
         self.sleep.start()
         self.addCleanup(self.sleep.stop)
 
-    def test_request_budget_caps_each_run_at_eight(self):
-        self.assertEqual(MAX_REQUESTS_PER_RUN, 8)
+    def test_request_budget_caps_each_run_at_two(self):
+        self.assertEqual(MAX_REQUESTS_PER_RUN, 2)
         called = []
 
         def fake_fetch(username, cursor):
@@ -50,10 +53,10 @@ class BackfillOfflineTests(unittest.TestCase):
             [account()], {'account_index': 0, 'after': None}, {}, fake_fetch,
             today=TODAY,
         )
-        self.assertEqual(used, 8)
-        self.assertEqual(len(called), 8)
-        self.assertEqual(added, 8)
-        self.assertEqual(state['after'], 'cursor-8')
+        self.assertEqual(used, 2)
+        self.assertEqual(len(called), 2)
+        self.assertEqual(added, 2)
+        self.assertEqual(state['after'], 'cursor-2')
         self.assertFalse(state['complete'])
 
     def test_resume_on_next_run_uses_saved_cursor(self):
@@ -94,7 +97,7 @@ class BackfillOfflineTests(unittest.TestCase):
 
         state, used, added = process_pages(
             [account()], {'account_index': 0, 'after': None}, stored,
-            fake_fetch, budget=8, today=TODAY,
+            fake_fetch, budget=2, today=TODAY,
         )
         self.assertEqual((used, added), (1, 1))
         self.assertEqual(stored['existing'], before)
@@ -108,16 +111,16 @@ class BackfillOfflineTests(unittest.TestCase):
         def fake_fetch(username, cursor):
             calls.append((username, cursor))
             if username == 'first':
-                return [media('in-2026'), media('old', date='2025-12-31')], 'another-page'
+                return [media('old', date='2025-12-31')], 'another-page'
             return [media('second-2026')], None
 
         stored = {}
         state, used, added = process_pages(
             [account('first'), account('second')],
             {'account_index': 0, 'after': None}, stored, fake_fetch,
-            budget=8, today=TODAY,
+            budget=2, today=TODAY,
         )
-        self.assertEqual((used, added), (2, 2))
+        self.assertEqual((used, added), (2, 1))
         self.assertEqual([x[0] for x in calls], ['first', 'second'])
         self.assertNotIn('old', stored)
         self.assertTrue(state['complete'])
@@ -136,6 +139,44 @@ class BackfillOfflineTests(unittest.TestCase):
     def test_invalid_cursor_is_rejected_before_fetch(self):
         with self.assertRaises(RuntimeError):
             validate_state({'account_index': 0, 'after': 'bad?cursor'}, 1)
+
+
+    def test_happycity_first_and_only_vice_level(self):
+        roster = [dict(agency=n, username=u) for n,u in [('minister','m'),('vice','v'),('happy',PRIORITY_USERNAME),('other','o')]]
+        levels = {'minister':'장관급','vice':'차관급','happy':'차관급','other':'기타'}
+        targets = select_target_accounts(roster, levels)
+        self.assertEqual([a['username'] for a in targets], [PRIORITY_USERNAME, 'v'])
+        state = target_state({'account_index': 3, 'after':'legacy', 'complete':False}, targets)
+        self.assertEqual((state['account_index'], state['after']), (0,None))
+        self.assertEqual(target_state(state, targets), state)
+        with self.assertRaises(RuntimeError):
+            target_state(state, list(reversed(targets)))
+
+    def test_reject_budget_over_two_without_fetch(self):
+        with self.assertRaises(RuntimeError):
+            process_pages([account()], {}, {}, lambda *_: self.fail('Unexpected API call'), budget=3, today=TODAY)
+
+    def test_2027_posts_excluded_but_pagination_continues(self):
+        stored = {}
+        def fetch(username, cursor):
+            if cursor is None:
+                return [media('future', date='2027-01-01')], 'next'
+            return [media('wanted', date='2026-12-31')], None
+        state, used, added = process_pages([account()], {}, stored, fetch, today='2027-01-02')
+        self.assertEqual((used, added), (2, 1))
+        self.assertEqual(set(stored), {'wanted'})
+        self.assertTrue(state['complete'])
+
+    def test_mixed_old_page_does_not_stop_early(self):
+        stored = {}
+        def fetch(username, cursor):
+            if cursor is None:
+                return [media('old', date='2025-12-31'), media('wanted')], 'next'
+            return [media('older', date='2025-12-30')], 'third'
+        state, used, added = process_pages([account()], {}, stored, fetch, today=TODAY)
+        self.assertEqual((used, added), (2, 1))
+        self.assertTrue(state['complete'])
+        self.assertEqual(set(stored), {'wanted'})
 
 
 if __name__ == '__main__':
